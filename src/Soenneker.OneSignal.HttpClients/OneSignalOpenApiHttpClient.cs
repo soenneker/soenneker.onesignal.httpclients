@@ -14,6 +14,8 @@ namespace Soenneker.OneSignal.HttpClients;
 ///<inheritdoc cref="IOneSignalOpenApiHttpClient"/>
 public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(OneSignalOpenApiHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -27,7 +29,7 @@ public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(OneSignalOpenApiHttpClient), (config: _config, baseUrl: _config["OneSignal:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["OneSignal:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetValueStrict<string>("OneSignal:ApiKey");
             string authHeaderName = state.config["OneSignal:AuthHeaderName"] ?? "Authorization";
@@ -47,11 +49,11 @@ public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(OneSignalOpenApiHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(OneSignalOpenApiHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
