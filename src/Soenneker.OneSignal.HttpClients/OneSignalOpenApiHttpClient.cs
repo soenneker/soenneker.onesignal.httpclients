@@ -31,7 +31,7 @@ public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
     {
         return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["OneSignal:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
-            var apiKey = state.config.GetValueStrict<string>("OneSignal:ApiKey");
+            var apiKey = state.config["OneSignal:ApiKey"] ?? throw new System.InvalidOperationException("Missing configuration value: OneSignal:ApiKey");
             string authHeaderName = state.config["OneSignal:AuthHeaderName"] ?? "Authorization";
             string authHeaderValueTemplate = state.config["OneSignal:AuthHeaderValueTemplate"] ?? "Key {token}";
             string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
