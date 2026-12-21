@@ -14,12 +14,17 @@ namespace Soenneker.OneSignal.HttpClients;
 ///<inheritdoc cref="IOneSignalOpenApiHttpClient"/>
 public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(OneSignalOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private const string _cacheKeyPrefix = nameof(OneSignalOpenApiHttpClient) + ":";
+    private readonly string _httpClientCacheKey = string.Create(_cacheKeyPrefix.Length + 32, Guid.NewGuid(), static (buffer, id) =>
+    {
+        _cacheKeyPrefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_cacheKeyPrefix.Length..], out _, "N");
+    });
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://api.onesignal.com";
+    private static readonly Uri _prodBaseAddress = new("https://api.onesignal.com");
 
     public OneSignalOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -29,16 +34,17 @@ public sealed class OneSignalOpenApiHttpClient : IOneSignalOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["OneSignal:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("OneSignal:ApiKey");
-            string authHeaderName = state.config["OneSignal:AuthHeaderName"] ?? "Authorization";
-            string authHeaderValueTemplate = state.config["OneSignal:AuthHeaderValueTemplate"] ?? "Key {token}";
-            string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
+            string? baseUrl = config["OneSignal:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("OneSignal:ApiKey");
+            string authHeaderName = config["OneSignal:AuthHeaderName"] ?? "Authorization";
+            string? template = config["OneSignal:AuthHeaderValueTemplate"];
+            string authHeaderValue = template is null ? "Key " + apiKey : template.Replace("{token}", apiKey, StringComparison.Ordinal);
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
                     {authHeaderName, authHeaderValue},
